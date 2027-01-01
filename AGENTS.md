@@ -1,71 +1,51 @@
+<!-- agent-context-pack:v1 -->
 # AGENTS.md
 
-Project rules for any coding agent working in this repository. Do not copy the specs here; follow them.
+Entry point for AI agents and contributors. Read this first; open other files only when a branch below applies.
 
-## Status
+## Identity
 
-The user **explicitly approved the complete planning package and Phase 00 on 2026-09-19**, at baseline `53c1b7c`. Phase 00 implementation is under verification. The scaffolding approval gate is satisfied.
+- **Project:** streaming-copilot-ui
+- Next.js and FastAPI copilot with durable conversation history and typed NDJSON streaming over PostgreSQL.
+- Source roots: `apps/`, `services/`, `scripts/`, `contracts/`.
+- Tests and committed evidence are the behavioral contract; planned paths are not treated as implemented.
 
-After approval, implement **one phase at a time** from `implementation/phase-00-foundation-and-contracts.md` onward. Stop at each phase gate.
+## Working Rule
 
-## Required reading (in order)
+Treat `docs/architecture.md` as the current map. Open source only for the specific change; use the module map before broader discovery.
 
-1. `README.md` — locked decisions and package index
-2. `docs/PRD.md`, `docs/HLD.md`, `docs/LLD.md`
-3. `docs/api-and-stream-contracts.md`, `docs/persistence-model.md`, `docs/state-machine.md`
-4. `docs/configuration.md` — env names, versions, local topology
-5. `Implementation.md` then the current `implementation/phase-0N-*.md`
+## Read by Branch
 
-If a plan conflicts with an approved spec, **stop and amend the spec** before writing code.
+| Branch | Read |
+|---|---|
+| Any implementation or status change | `docs/agent-rules.md` first |
+| Changing a flow, state model, or invariant | `docs/architecture.md` |
+| New capability or changed requirement | `docs/requirements.md` and its change protocol |
+| Why a constraint exists | `docs/decisions.md` |
 
-## Execution
+## Module Map
 
-- Use `superpowers:subagent-driven-development` or `superpowers:executing-plans`.
-- TDD: failing check → minimal code → focused check → phase suite → phase-scoped commit.
-- Do not mix later-phase features into an earlier phase.
-- Do not invent Redis, queues, WebSockets, SSE, tools, RAG, attachments, or a second LLM provider.
+| Path | Owns |
+|---|---|
+| `apps/web/app/layout.tsx`, `apps/web/app/page.tsx`, `apps/web/next-env.d.ts`, `apps/web/next.config.ts` | related source areas responsibilities: layout, page, next-env.d |
+| `apps/web/tests/contracts.test.ts`, `apps/web/tests/shell.test.tsx`, `apps/web/vitest.config.ts`, `contracts/tests/test_fixtures.py` | related source areas responsibilities: contracts.test, shell.test, vitest.config |
+| `scripts/smoke.py`, `services/api/alembic/env.py`, `services/api/alembic/versions/0001_conversations.py`, `services/api/alembic/versions/0002_messages_pagination_index.py` | related source areas responsibilities: smoke, env, 0001-conversations |
+| `services/api/app/api/auth.py`, `services/api/app/api/conversations.py`, `services/api/app/api/errors.py`, `services/api/app/api/health.py` | services/api/app/api responsibilities: auth, conversations, errors |
+| `services/api/app/chat/conversations.py`, `services/api/app/main.py`, `services/api/app/persistence/conversations.py`, `services/api/app/persistence/models.py` | related source areas responsibilities: conversations, main, conversations |
+| `services/api/app/persistence/session.py`, `services/api/app/settings.py`, `services/api/tests/test_conversations.py`, `services/api/tests/test_health.py` | related source areas responsibilities: session, settings, test-conversations |
+| `services/api/tests/test_settings.py` | services/api/tests responsibilities: test-settings |
+| `scripts/check_docs.py` | Context-pack drift check used by `make docs-check` and CI |
 
-## Stack (V1)
+## Conventions (Non-Obvious Only)
 
-- Web: Next.js 15, React 19, TypeScript, `pnpm`, same-origin rewrite to the API
-- API: Python 3.12, FastAPI, SQLAlchemy 2, Alembic
-- State: PostgreSQL 16 only
-- Stream: `POST` + Fetch `ReadableStream` + typed NDJSON (`application/x-ndjson`)
-- Provider: xAI `grok-4.6` in production; `FakeProvider` in CI and keyless local
-- Tests: pytest (real Postgres), Vitest, Playwright
+- Write the failing behavior check before non-trivial implementation.
+- Preserve project status gates and evidence rules in `docs/agent-rules.md`.
+- Keep dependencies minimal; record hard-to-reverse additions in `docs/decisions.md`.
+- Update code and its affected context docs together.
 
-## Invariants
+## Verify Ladder
 
-- Authenticated `Actor.user_id` on every `/v1` query; missing/not-owned → `404` (not `403`)
-- Idempotency on create/patch/send/retry/regenerate; cancel has no idempotency key
-- One active run per conversation; per-user active-run cap
-- Generation owner lease stamped in the create/retry/regenerate transaction; every replica reaps expired/NULL leases on a timer; same-instance non-terminal cleanup is startup-only
-- Heartbeats are connection-only; `response.snapshot` is synthesized, not stored
-- Terminal assistant content is immutable; retry and regenerate insert a new visible version
-- Model output is data: sanitize Markdown; never log prompt/response content
-
-## Layout (created by phase)
-
-```text
-apps/web/          # Phase 00+
-services/api/      # Phase 00+
-contracts/         # Phase 00 fixtures + JSON Schema + openapi.yaml snapshot (no codegen)
-docs/              # specifications
-implementation/    # phase plans
+```bash
+python scripts/check_docs.py
+make docs-check
 ```
-
-Local: API `127.0.0.1:8000`, web `127.0.0.1:3000`, Postgres `5432`. See `docs/configuration.md`.
-
-## Agent skills
-
-### Issue tracker
-
-Issues live in GitHub Issues via the `gh` CLI. See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-Triage uses the five canonical labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Single-context: `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
